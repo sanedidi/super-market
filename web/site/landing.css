@@ -434,7 +434,85 @@ main > section { overflow-x: clip; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+/* ---------- Заявка «Подключить магазин» (Figma «Landing page», Л1–Л6) ----------
+   Окно по центру на компьютере, шторка снизу на телефоне. Разметку строит landing.js. */
+html.req-open { overflow: hidden; }
+.req { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center; }
+.req[hidden] { display: none; }
+.req__backdrop { position: absolute; inset: 0; background: rgba(16, 24, 40, .56); opacity: 0; transition: opacity .2s; }
+.req__dialog {
+  position: relative; width: 100%; max-height: calc(100% - 24px); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--white); border-radius: 24px 24px 0 0; padding: 12px 20px calc(28px + env(safe-area-inset-bottom));
+  box-shadow: 0 24px 48px -12px rgba(16, 24, 40, .18);
+  transform: translateY(24px); opacity: 0; transition: transform .22s ease, opacity .22s ease;
+}
+.req.is-open .req__backdrop { opacity: 1; }
+.req.is-open .req__dialog { transform: none; opacity: 1; }
+.req__grab { display: block; width: 40px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 16px; }
+.req__close {
+  position: absolute; top: 28px; right: 20px; width: 40px; height: 40px; border: 0; border-radius: 12px;
+  display: grid; place-items: center; background: #f2f4f7; color: var(--text); cursor: pointer;
+}
+.req__close:hover { background: var(--line); }
+.req__close:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.req__form, .req__done { display: flex; flex-direction: column; gap: 20px; }
+.req__form[hidden], .req__done[hidden] { display: none; }
+.req__title { font: 800 26px/32px var(--font); color: var(--ink); padding-right: 52px; letter-spacing: -.01em; }
+.req__title:focus { outline: none; }
+.req__lead { margin-top: -12px; color: var(--text-2); font-size: 16px; line-height: 24px; }
+.req__field { display: flex; flex-direction: column; gap: 8px; }
+.req__field label { font: 600 14px/20px var(--font); color: var(--text); }
+.req__input {
+  width: 100%; height: 56px; padding: 0 16px; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--white); color: var(--ink); font: 500 17px/24px var(--font); transition: border-color .15s, box-shadow .15s;
+}
+.req__input::placeholder, .req__phone input::placeholder { color: #98a2b3; }
+.req__input:focus, .req__phone:focus-within { outline: none; border-color: var(--red); box-shadow: var(--focus-ring); }
+.req__phone { display: flex; align-items: center; gap: 10px; padding-left: 8px; }
+.req__phone input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; font: inherit; color: inherit; padding: 0; }
+.req__code { padding: 8px 12px; border-radius: 10px; background: #f2f4f7; font: 600 17px/21px var(--font); white-space: nowrap; }
+.req__code b { font-size: 15px; font-weight: 600; color: var(--text); margin-right: 4px; }
+.req__input.is-error, .req__phone.is-error { border-color: #d92d20; border-width: 1.5px; }
+.req__err { display: flex; gap: 6px; align-items: flex-start; color: #d92d20; font: 500 13px/18px var(--font); }
+.req__err[hidden] { display: none; }
+.req__err::before {
+  content: "!"; flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 50%;
+  background: #d92d20; color: #fff; font: 800 11px/16px var(--font); text-align: center;
+}
+.req__err--form { padding: 12px 14px; border-radius: 12px; background: #fef3f2; }
+.req__send { height: 56px; border-radius: 14px; font-size: 17px; }
+.req__send.is-busy { opacity: .75; cursor: progress; }
+.req__send.is-busy::before {
+  content: ""; width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .45); border-top-color: #fff;
+  animation: req-spin .8s linear infinite;
+}
+@keyframes req-spin { to { transform: rotate(360deg); } }
+.req__consent { margin-top: -8px; color: var(--muted); font-size: 13px; line-height: 18px; }
+.req__consent a { color: var(--muted); }
+.req__alt {
+  padding-top: 20px; border-top: 1px solid var(--line); text-align: center;
+  color: var(--muted); font-size: 14px; line-height: 20px;
+}
+.req__alt a { color: var(--red); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.req__alt a:hover { text-decoration: underline; }
+.req__done { align-items: center; text-align: center; padding-top: 8px; }
+.req__done .req__title { padding: 0; }
+.req__done .req__lead { margin-top: -8px; }
+.req__done .req__alt { width: 100%; }
+.req__ok { display: grid; place-items: center; width: 80px; height: 80px; border-radius: 50%; background: var(--success-bg); color: var(--success); }
+.req__trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+@media (min-width: 640px) {
+  .req { align-items: center; padding: 24px; }
+  .req__dialog { max-width: 520px; max-height: calc(100% - 48px); border-radius: 24px; padding: 32px; transform: translateY(12px) scale(.98); }
+  .req__grab { display: none; }
+  .req__close { top: 32px; right: 32px; }
+  .req__title { font-size: 32px; line-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .req__backdrop, .req__dialog { transition: none; }
+}
+
 @media print {
   .site-header { position: static; }
-  .menu-toggle, .site-header__actions .button, .lang-switch, .site-footer, .skip-link { display: none !important; }
+  .menu-toggle, .site-header__actions .button, .lang-switch, .site-footer, .skip-link, .req { display: none !important; }
 }

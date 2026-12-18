@@ -1,4 +1,5 @@
-// Сайт super-market.uz: внешние ссылки, мобильное меню, тарифы из API, оглавление документов,
+// Сайт super-market.uz: внешние ссылки, мобильное меню, форма заявки «Подключить магазин»,
+// тарифы из API, оглавление документов,
 // масштаб макетов приложений на лендинге.
 // Подключается на всех страницах сайта (лендинг и документы). Без зависимостей.
 (function () {
@@ -308,6 +309,259 @@
       .then(function () { if (timer) clearTimeout(timer); });
   }
 
+  // ---------------------------------------------------------------- заявка «Подключить магазин»
+
+  // Кнопки data-link="register" открывают форму «имя + телефон» (Figma «Landing page», Л1–Л6);
+  // заявка уходит супер-админу: Магазины → «Заявки с сайта». Самостоятельная регистрация —
+  // ссылкой внизу формы (LINKS.register). Ctrl/⌘-клик и средняя кнопка открывают ссылку как раньше.
+  var REQUEST_URL = '/api/v1/public/store-requests';
+
+  var RT = lang === 'ru' ? {
+    title: 'Подключить магазин',
+    lead: 'Оставьте имя и номер — в течение рабочего дня позвоним и поможем подключить магазин. Первый месяц — бесплатно.',
+    name: 'Ваше имя', namePh: 'Например, Азиз', phone: 'Номер телефона',
+    send: 'Отправить заявку', sending: 'Отправляем…',
+    consent: 'Нажимая кнопку, вы соглашаетесь, что мы используем имя и номер, чтобы связаться с вами. ',
+    privacy: 'Политика конфиденциальности', privacyUrl: '/privacy/ru',
+    alt: 'Не хотите ждать звонка?', altLink: 'Зарегистрируюсь сам →',
+    errName: 'Укажите имя', errPhone: 'Введите номер полностью: 9 цифр',
+    errMany: 'Слишком много заявок. Попробуйте позже или напишите нам в Telegram.',
+    errNet: 'Не удалось отправить. Проверьте интернет и попробуйте ещё раз.',
+    doneTitle: 'Заявка принята!',
+    done: function (ph) { return 'Скоро позвоним на ' + ph + ' и поможем подключить магазин. Работаем каждый день 9:00 – 20:00.'; },
+    ok: 'Хорошо', doneAlt: 'Хотите начать сразу?', close: 'Закрыть'
+  } : {
+    title: 'Do‘konni ulash',
+    lead: 'Ism va raqamingizni qoldiring — 1 ish kuni ichida qo‘ng‘iroq qilib, do‘koningizni ulashga yordam beramiz. Birinchi oy — bepul.',
+    name: 'Ismingiz', namePh: 'Masalan, Aziz', phone: 'Telefon raqam',
+    send: 'Ariza yuborish', sending: 'Yuborilmoqda…',
+    consent: 'Tugmani bosib, siz bilan bog‘lanishimiz uchun ism va raqamingizdan foydalanishimizga rozilik bildirasiz. ',
+    privacy: 'Maxfiylik siyosati', privacyUrl: '/privacy',
+    alt: 'Qo‘ng‘iroqni kutmaysizmi?', altLink: 'O‘zim ro‘yxatdan o‘taman →',
+    errName: 'Ismingizni kiriting', errPhone: 'Raqamni to‘liq kiriting: 9 ta raqam',
+    errMany: 'Arizalar juda ko‘p. Birozdan keyin urinib ko‘ring yoki Telegram’da yozing.',
+    errNet: 'Yuborib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.',
+    doneTitle: 'Ariza qabul qilindi!',
+    done: function (ph) { return 'Tez orada ' + ph + ' raqamiga qo‘ng‘iroq qilib, do‘koningizni ulashga yordam beramiz. Ish vaqti: har kuni 9:00 – 20:00.'; },
+    ok: 'Yaxshi', doneAlt: 'Kutmasdan boshlamoqchimisiz?', close: 'Yopish'
+  };
+
+  // 9 цифр номера без кода страны: из «+998 90 123-45-67», «998901234567», «90 123 45 67».
+  function phoneDigits(v) {
+    var d = String(v || '').replace(/\D/g, '');
+    if (d.length > 9 && d.indexOf('998') === 0) d = d.slice(3);
+    return d.slice(0, 9);
+  }
+  function phoneShow(d) {
+    return [d.slice(0, 2), d.slice(2, 5), d.slice(5, 7), d.slice(7, 9)].filter(Boolean).join(' ');
+  }
+
+  // С какой кнопки открыли форму — видно супер-админу.
+  function requestSource(a) {
+    if (a.closest('.mobile-menu')) return 'menu';
+    if (a.closest('.site-header')) return 'header';
+    if (a.closest('.hero')) return 'hero';
+    if (a.closest('#pricing')) return 'pricing';
+    if (a.closest('.cta')) return 'cta';
+    if (a.closest('.site-footer')) return 'footer';
+    return 'page';
+  }
+
+  var req = null;
+
+  function buildRequest() {
+    var box = el('div', 'req');
+    box.hidden = true;
+    box.innerHTML =
+      '<div class="req__backdrop" data-req-close></div>' +
+      '<div class="req__dialog" role="dialog" aria-modal="true" aria-labelledby="req-title">' +
+      '<span class="req__grab" aria-hidden="true"></span>' +
+      '<button class="req__close" type="button" data-req-close><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>' +
+      '<form class="req__form" novalidate>' +
+      '<h2 class="req__title" id="req-title"></h2><p class="req__lead"></p>' +
+      '<div class="req__field"><label for="req-name"></label>' +
+      '<input class="req__input" id="req-name" name="name" type="text" autocomplete="name" maxlength="80" aria-describedby="req-name-err">' +
+      '<p class="req__err" id="req-name-err" hidden></p></div>' +
+      '<div class="req__field"><label for="req-phone"></label>' +
+      '<div class="req__input req__phone"><span class="req__code" aria-hidden="true"><b>UZ</b> +998</span>' +
+      '<input id="req-phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="90 123 45 67" aria-describedby="req-phone-err"></div>' +
+      '<p class="req__err" id="req-phone-err" hidden></p></div>' +
+      '<div class="req__trap" aria-hidden="true"><label>Website <input name="website" type="text" tabindex="-1" autocomplete="off"></label></div>' +
+      '<p class="req__err req__err--form" role="alert" hidden></p>' +
+      '<button class="button button--lg button--primary button--block req__send" type="submit"></button>' +
+      '<p class="req__consent"><span></span><a target="_blank" rel="noopener"></a></p>' +
+      '<p class="req__alt"><span></span> <a data-req-self></a></p>' +
+      '</form>' +
+      '<div class="req__done" hidden>' +
+      '<span class="req__ok" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>' +
+      '<h2 class="req__title" tabindex="-1"></h2><p class="req__lead"></p>' +
+      '<button class="button button--lg button--primary button--block" type="button" data-req-close></button>' +
+      '<p class="req__alt"><span></span> <a data-req-self></a></p>' +
+      '</div></div>';
+    document.body.appendChild(box);
+
+    var q = function (s) { return box.querySelector(s); };
+    var form = q('.req__form'), done = q('.req__done');
+    form.querySelector('.req__title').textContent = RT.title;
+    form.querySelector('.req__lead').textContent = RT.lead;
+    q('label[for="req-name"]').textContent = RT.name;
+    q('#req-name').placeholder = RT.namePh;
+    q('label[for="req-phone"]').textContent = RT.phone;
+    q('.req__send').textContent = RT.send;
+    q('.req__consent span').textContent = RT.consent;
+    q('.req__consent a').textContent = RT.privacy;
+    q('.req__consent a').href = RT.privacyUrl;
+    q('.req__close').setAttribute('aria-label', RT.close);
+    done.querySelector('.req__title').textContent = RT.doneTitle;
+    done.querySelector('button').textContent = RT.ok;
+    form.querySelector('.req__alt span').textContent = RT.alt;
+    done.querySelector('.req__alt span').textContent = RT.doneAlt;
+    var selfLinks = box.querySelectorAll('[data-req-self]');
+    for (var i = 0; i < selfLinks.length; i++) {
+      selfLinks[i].textContent = RT.altLink;
+      selfLinks[i].href = LINKS.register;
+    }
+
+    var name = q('#req-name'), phone = q('#req-phone'), send = q('.req__send');
+    var errName = q('#req-name-err'), errPhone = q('#req-phone-err'), errForm = q('.req__err--form');
+    var state = { opener: null, source: '', busy: false };
+
+    function showErr(input, p, text) {
+      p.textContent = text || '';
+      p.hidden = !text;
+      var wrap = input.closest('.req__phone') || input;
+      wrap.classList.toggle('is-error', !!text);
+      input.setAttribute('aria-invalid', text ? 'true' : 'false');
+    }
+    function check() {
+      var okName = name.value.replace(/\s+/g, ' ').trim().length >= 2;
+      var okPhone = phoneDigits(phone.value).length === 9;
+      showErr(name, errName, okName ? '' : RT.errName);
+      showErr(phone, errPhone, okPhone ? '' : RT.errPhone);
+      if (!okName) name.focus(); else if (!okPhone) phone.focus();
+      return okName && okPhone;
+    }
+
+    phone.addEventListener('input', function () {
+      var raw = phone.value.trim();
+      // Набирают «+998…» по одной цифре: пока код страны не набран целиком, не трогаем поле.
+      if (raw.charAt(0) === '+') {
+        var all = raw.replace(/\D/g, '');
+        if (all.length < 3 && '998'.indexOf(all) === 0) return;
+        if (all.indexOf('998') === 0) raw = all.slice(3);
+      }
+      var d = phoneDigits(raw);
+      phone.value = phoneShow(d);
+      if (d.length === 9) showErr(phone, errPhone, '');
+    });
+    name.addEventListener('input', function () {
+      if (name.value.trim().length >= 2) showErr(name, errName, '');
+    });
+
+    function setBusy(b) {
+      state.busy = b;
+      send.disabled = b;
+      send.classList.toggle('is-busy', b);
+      send.textContent = b ? RT.sending : RT.send;
+    }
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (state.busy) return;
+      errForm.hidden = true;
+      if (!check()) return;
+      if (!window.fetch) { location.href = LINKS.register; return; }
+      setBusy(true);
+      var d = phoneDigits(phone.value);
+      fetch(REQUEST_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'Accept-Language': lang },
+        credentials: 'omit',
+        body: JSON.stringify({
+          name: name.value.replace(/\s+/g, ' ').trim(),
+          phone: '+998' + d,
+          lang: lang,
+          source: state.source,
+          page: location.pathname,
+          website: form.elements.website.value
+        })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (body) { return { res: res, body: body }; });
+      }).then(function (r) {
+        if (r.res.ok) {
+          done.querySelector('.req__lead').textContent = RT.done('+998 ' + phoneShow(d));
+          form.hidden = true;
+          done.hidden = false;
+          form.reset();
+          done.querySelector('.req__title').focus();
+          return;
+        }
+        var err = (r.body && r.body.error) || {};
+        var field = err.details && err.details.field;
+        if (field === 'name') showErr(name, errName, RT.errName);
+        else if (field === 'phone') showErr(phone, errPhone, RT.errPhone);
+        else { errForm.textContent = r.res.status === 429 ? RT.errMany : (err.message || RT.errNet); errForm.hidden = false; }
+      }).catch(function () {
+        errForm.textContent = RT.errNet;
+        errForm.hidden = false;
+      }).then(function () { setBusy(false); });
+    });
+
+    box.addEventListener('click', function (e) {
+      if (e.target.closest('[data-req-close]')) close();
+    });
+    box.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); return; }
+      if (e.key !== 'Tab') return;
+      // Фокус не уходит из окна.
+      var f = box.querySelectorAll('.req__dialog button:not([disabled]), .req__dialog input:not([tabindex="-1"]), .req__dialog a[href], .req__dialog [tabindex="0"]');
+      var vis = [];
+      for (var i = 0; i < f.length; i++) if (f[i].offsetParent !== null) vis.push(f[i]);
+      if (!vis.length) return;
+      var first = vis[0], last = vis[vis.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
+
+    function open(source, opener) {
+      state.source = source;
+      state.opener = opener || null;
+      form.hidden = false;
+      done.hidden = true;
+      errForm.hidden = true;
+      box.hidden = false;
+      document.documentElement.classList.add('req-open');
+      requestAnimationFrame(function () {
+        box.classList.add('is-open');
+        (name.value ? phone : name).focus();
+      });
+    }
+    function close() {
+      if (box.hidden) return;
+      box.classList.remove('is-open');
+      document.documentElement.classList.remove('req-open');
+      box.hidden = true;
+      if (state.opener && state.opener.focus) state.opener.focus();
+    }
+    return { open: open, close: close };
+  }
+
+  function initRequest() {
+    document.addEventListener('click', function (e) {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var a = e.target.closest && e.target.closest('a[data-link="register"]');
+      if (!a) return;
+      e.preventDefault();
+      if (!req) req = buildRequest();
+      req.open(requestSource(a), a);
+    });
+    // Ссылка вида super-market.uz/#ulash сразу открывает форму (для Instagram и рекламы).
+    if (/^#(ulash|connect)$/.test(location.hash)) {
+      req = buildRequest();
+      req.open('page', null);
+    }
+  }
+
   // ---------------------------------------------------------------- оглавление документов
 
   function initToc() {
@@ -360,6 +614,7 @@
 
   applyLinks();
   initMenu();
+  initRequest();
   loadTariffs();
   initToc();
   initMockups();

@@ -48,6 +48,7 @@ import (
 	"github.com/sanedidi/super-market/backend/internal/reports"
 	"github.com/sanedidi/super-market/backend/internal/sales"
 	"github.com/sanedidi/super-market/backend/internal/setup"
+	"github.com/sanedidi/super-market/backend/internal/siterequests"
 	"github.com/sanedidi/super-market/backend/internal/staff"
 	"github.com/sanedidi/super-market/backend/internal/start"
 	"github.com/sanedidi/super-market/backend/internal/summary"
@@ -204,6 +205,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, tg identi
 		assistant.NewModule(assistSvc, auth, log),
 		account.NewModule(account.NewService(pool, idSvc, notify.New(pool, tg, log), log), auth, log),
 		invest.NewModule(invest.NewService(pool), auth, log),
+		// Заявки с сайта: «Do‘konni ulash» → имя и телефон → супер-админ.
+		siterequests.NewModule(siterequests.NewService(pool, notify.New(pool, tg, log), log), auth, log),
 		appversions.NewModule(appversions.NewService(pool), auth, log),
 		staff.NewModule(staff.NewService(pool, invSvc, repSvc, catSvc), auth, log),
 		// «SM Продажник»: обход с записью пути, отметки магазинов.

@@ -26,6 +26,7 @@ import {
   UserOutlined,
   NodeIndexOutlined,
   ThunderboltOutlined,
+  GlobalOutlined,
 } from '@ant-design/icons'
 import { Dashboard } from './pages/Dashboard'
 import { Networks } from './pages/Networks'
@@ -53,6 +54,7 @@ import { Notifications, PushCampaign, PushNew } from './pages/Push'
 import { InvestNowBadge, InvestVisitors } from './pages/InvestVisitors'
 import { AppVersions } from './pages/AppVersions'
 import { AgentRewards, StoreLeads, StoreLeadsBadge } from './pages/StoreLeads'
+import { SiteRequests, SiteRequestsBadge } from './pages/SiteRequests'
 import { Field, FieldBadge } from './pages/Field'
 
 // Разделы меню (Figma «Сайдбар · группировка разделов»): серые заголовки, подменю — панелью справа.
@@ -65,6 +67,7 @@ const menu: MenuItem[] = [
     children: [
       { key: '/networks', icon: <ShopOutlined />, label: 'Сети и магазины' },
       { key: '/store-leads', icon: <UserAddOutlined />, label: 'Заявки агентов', extra: <StoreLeadsBadge /> },
+      { key: '/site-requests', icon: <GlobalOutlined />, label: 'Заявки сайта', extra: <SiteRequestsBadge /> },
       { key: '/field', icon: <NodeIndexOutlined />, label: 'Продажники', extra: <FieldBadge /> },
       {
         key: 'billing',
@@ -169,6 +172,7 @@ export function AdminRoutes() {
         <Route index element={<Dashboard />} />
         <Route path="networks" element={<Networks />} />
         <Route path="store-leads" element={<StoreLeads />} />
+        <Route path="site-requests" element={<SiteRequests />} />
         <Route path="field" element={<Field />} />
         <Route path="products" element={<Products key="products" />} />
         <Route path="products/:id" element={<ProductPage />} />
